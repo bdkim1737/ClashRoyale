@@ -1,0 +1,275 @@
+---
+title: "Clash Royale Battle Analysis"
+author: "Benjamin Kim"
+format: gfm
+jupyter: python3
+---
+
+# Clash Royale: do card levels or deck cost decide who wins?
+
+I wanted to answer three questions with real battles from the official Clash Royale API:
+
+1. Does the player with higher-level cards win more often?
+2. Do cheaper or more expensive decks win more often?
+3. Do both still matter once I account for the trophy gap between the players?
+
+Each row of `battles.csv` is one 1v1 battle: when it happened, the battle type, and for both players their starting trophies, crowns, deck, the deck's average elixir cost and how far their cards are below max level. `p_won` is 1 if the first player (`p_`) won. Put `battles.csv` in the same folder as this notebook.
+
+## 0. How I got the data
+
+I collected the battles myself with `collect.py`, which uses the official API at [developer.clashroyale.com](https://developer.clashroyale.com). API keys only work from the IP address they were made for, so it has to run on my own computer.
+
+* The key goes in a file called `.env` next to the scripts, with one line: `CR_API_KEY=my-key`. The scripts read it from there. `.env` is in `.gitignore` so the key never ends up on GitHub.
+* `pip install -r requirements.txt` installs everything.
+* `python collect.py --battles 20000` (or `%run collect.py --battles 20000` in a notebook) collects the data. It can be stopped and restarted, and running it again on later days adds newer battles.
+
+How it collects: it downloads the card list (for elixir costs), then searches for clans in 25 random countries using common words like "king" or "war" so it gets players at lots of skill levels, not only top players. For every player it saves their last ~25 battles and then adds their opponents to the queue (a "snowball" crawl) until it has enough battles. The same battle shows up in both players' logs, so each battle gets an id from its time and both player tags and duplicates are skipped. 2v2 battles and draws are skipped because there is no single winner.
+
+```{python}
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+import seaborn as sns
+import statsmodels.formula.api as smf
+from scipy import stats
+
+df = pd.read_csv("battles.csv")
+print(df.shape)
+df.head()
+```
+
+## 1. Cleaning and setup
+
+* I only keep normal ladder (`PvP`) and Path of Legends battles. Challenges and events have fixed card levels or special rules, so they would blur the results.
+* Cards of different rarities use different level numbers, so `avg_level_gap` is how many levels the deck's cards are **below their max** on average. Lower means stronger cards. The level advantage is the opponent's gap minus my gap, so a positive number means my cards are higher level.
+* Every battle has one winning deck and one losing deck. For questions about one deck at a time (like elixir cost) I split each battle into two rows, one per deck. Then the overall win rate is exactly 50%, so any group above 50% really is winning more.
+* For questions that compare the two players (level advantage, elixir difference, trophy difference) I keep one row per battle. I randomly pick which player counts as "player A" so the results aren't tilted toward the players my crawler happened to visit.
+
+```{python}
+df = df[df["type"].isin(["PvP", "pathOfLegend"])]
+df = df.dropna(subset=["p_avg_elixir", "o_avg_elixir", "p_avg_level_gap", "o_avg_level_gap"])
+df["p_trophies"] = pd.to_numeric(df["p_trophies"], errors="coerce")
+df["o_trophies"] = pd.to_numeric(df["o_trophies"], errors="coerce")
+df["time"] = pd.to_datetime(df["battle_time"], format="%Y%m%dT%H%M%S.%fZ")
+
+print("battles:", len(df))
+print("different players:", pd.concat([df["p_tag"], df["o_tag"]]).nunique())
+print("dates:", df["time"].min().date(), "to", df["time"].max().date())
+
+# one row per deck
+def one_side(prefix, won):
+    return pd.DataFrame({
+        "elixir": df[prefix + "_avg_elixir"],
+        "level_gap": df[prefix + "_avg_level_gap"],
+        "trophies": df[prefix + "_trophies"],
+        "deck": df[prefix + "_deck"],
+        "time": df["time"],
+        "won": won,
+    })
+
+decks = pd.concat([one_side("p", df["p_won"]), one_side("o", 1 - df["p_won"])], ignore_index=True)
+
+# one row per battle, with a random "player A"
+rng = np.random.default_rng(42)
+flip = rng.random(len(df)) < 0.5
+sign = np.where(flip, -1, 1)
+
+battles = pd.DataFrame({
+    "elixir_diff": sign * (df["p_avg_elixir"] - df["o_avg_elixir"]),
+    "level_adv": sign * (df["o_avg_level_gap"] - df["p_avg_level_gap"]),
+    "trophy_diff": sign * (df["p_trophies"] - df["o_trophies"]),
+    "won": np.where(flip, 1 - df["p_won"], df["p_won"]),
+})
+
+print("deck rows:", len(decks), " win rate:", decks["won"].mean())
+print("battle rows:", len(battles), " player A win rate:", round(battles["won"].mean(), 3))
+```
+
+I use one helper for every win rate chart. It groups rows into bins, works out the win rate and a 95% error bar for each bin, and drops bins with fewer than 100 battles so tiny groups don't dominate.
+
+```{python}
+def win_rate_by(data, column, bins, labels):
+    groups = data.groupby(pd.cut(data[column], bins, labels=labels), observed=True)["won"]
+    out = groups.agg(["mean", "count"]).rename(columns={"mean": "win_rate", "count": "n"})
+    out["error"] = 1.96 * np.sqrt(out["win_rate"] * (1 - out["win_rate"]) / out["n"])
+    return out[out["n"] >= 100].reset_index()
+
+
+def plot_win_rate(table, column, title, xlabel):
+    plt.figure(figsize=(8, 4))
+    plt.errorbar(table[column].astype(str), table["win_rate"], yerr=table["error"],
+                 fmt="o", color="steelblue", capsize=4, markersize=8)
+    plt.axhline(0.5, linestyle="--", color="grey")
+    plt.title(title)
+    plt.xlabel(xlabel)
+    plt.ylabel("win rate")
+    plt.xticks(rotation=30)
+    plt.show()
+```
+
+## 2. Card levels
+
+The x-axis is how many levels higher my cards are than my opponent's on average (negative means theirs are higher).
+
+```{python}
+bins = [-99, -1.5, -1, -0.5, -0.125, 0.125, 0.5, 1, 1.5, 99]
+labels = ["< -1.5", "-1.5 to -1", "-1 to -0.5", "-0.5 to 0", "even", "0 to 0.5", "0.5 to 1", "1 to 1.5", "> 1.5"]
+
+levels = win_rate_by(battles, "level_adv", bins, labels)
+display(levels.round(3))
+plot_win_rate(levels, "level_adv", "Win rate by card level advantage", "my average card level minus opponent's")
+
+r = stats.pointbiserialr(battles["won"], battles["level_adv"])
+print("correlation r =", round(r.statistic, 3), " p =", r.pvalue)
+```
+
+`pointbiserialr` is just the normal Pearson correlation for when one of the variables is 0 or 1 (lost or won).
+
+### What card levels show
+
+> *To write after running:* how steep is the line? What is the win rate when your cards are about 1 level higher (and 1 level lower)? Quote r. Check the `n` column: how common are big level gaps?
+
+## 3. Deck cost
+
+Average elixir cost of each deck against its win rate.
+
+```{python}
+bins = [0, 2.6, 3.0, 3.4, 3.8, 4.2, 4.6, 10]
+labels = ["< 2.6", "2.6-3.0", "3.0-3.4", "3.4-3.8", "3.8-4.2", "4.2-4.6", "4.6+"]
+
+cost = win_rate_by(decks, "elixir", bins, labels)
+display(cost.round(3))
+plot_win_rate(cost, "elixir", "Win rate by deck average elixir cost", "average elixir cost of the deck")
+
+r = stats.pointbiserialr(decks["won"], decks["elixir"])
+print("correlation r =", round(r.statistic, 3), " p =", r.pvalue)
+```
+
+And the same idea for the two players in a battle: does the deck that costs more than the opponent's win more?
+
+```{python}
+bins = [-99, -1.5, -1, -0.5, -0.15, 0.15, 0.5, 1, 1.5, 99]
+labels = ["< -1.5", "-1.5 to -1", "-1 to -0.5", "-0.5 to 0", "even", "0 to 0.5", "0.5 to 1", "1 to 1.5", "> 1.5"]
+
+cost_diff = win_rate_by(battles, "elixir_diff", bins, labels)
+plot_win_rate(cost_diff, "elixir_diff", "Win rate when my deck costs more or less than my opponent's",
+              "my deck's average elixir minus opponent's")
+```
+
+### What deck cost shows
+
+> *To write after running:* do cheap or expensive decks win more, and by how much compared with card levels? Are the extreme bins (very cheap / very expensive) based on enough battles to trust?
+
+## 4. Putting it together
+
+Card levels, deck cost and trophies are all mixed together (players with more trophies tend to have higher-level cards), so I use a logistic regression to look at all three at once. It predicts the chance of winning from the elixir difference, the level advantage and the trophy difference. The odds ratio says how the odds of winning change for each +1: above 1 helps, below 1 hurts.
+
+```{python}
+model = smf.logit("won ~ elixir_diff + level_adv + trophy_diff", data=battles.dropna()).fit(disp=0)
+
+results = pd.DataFrame({
+    "coefficient": model.params,
+    "odds_ratio": np.exp(model.params),
+    "p_value": model.pvalues,
+})
+display(results.round(4))
+print("pseudo R-squared:", round(model.prsquared, 4))
+
+# odds ratio for 100 trophies is easier to read than for 1 trophy
+print("odds ratio per 100 trophies:", round(np.exp(100 * model.params["trophy_diff"]), 3))
+```
+
+### What the model shows
+
+> *To write after running:* which of the three has the biggest effect? Does level advantage still matter with trophies in the model? The pseudo R-squared will be small because most of a battle comes down to how people play, which isn't in the data.
+
+## 5. Best and worst cards
+
+Win rate for every card that shows up in at least 300 decks. The chart shows the 10 best and 10 worst.
+
+```{python}
+cards = decks.assign(card=decks["deck"].str.split("|")).explode("card")
+card_stats = cards.groupby("card")["won"].agg(["mean", "count"]).rename(columns={"mean": "win_rate", "count": "decks"})
+card_stats = card_stats[card_stats["decks"] >= 300].sort_values("win_rate", ascending=False)
+
+both = pd.concat([card_stats.head(10), card_stats.tail(10)]).reset_index()
+
+plt.figure(figsize=(8, 7))
+sns.barplot(data=both, x="win_rate", y="card", color="steelblue")
+plt.axvline(0.5, linestyle="--", color="grey")
+plt.xlim(0.4, 0.6)
+plt.title("Cards with the best and worst win rates (300+ decks)")
+plt.xlabel("win rate")
+plt.show()
+
+display(card_stats.head(10).round(3))
+```
+
+### What the cards show
+
+> *To write after running:* which cards top the list? With 100+ cards some will look good or bad by chance, so focus on cards with lots of decks and a gap of a few points from 50%.
+
+## 6. Do better players use cheaper decks?
+
+Average deck cost in each 1,000-trophy range.
+
+```{python}
+by_trophies = decks.dropna(subset=["trophies"]).copy()
+by_trophies["trophy_range"] = (by_trophies["trophies"] // 1000) * 1000
+
+summary = by_trophies.groupby("trophy_range").agg(avg_elixir=("elixir", "mean"), decks=("elixir", "count"))
+summary = summary[summary["decks"] >= 100].reset_index()
+display(summary.round(3))
+
+plt.plot(summary["trophy_range"], summary["avg_elixir"], marker="o", color="steelblue")
+plt.xlabel("starting trophies (range start)")
+plt.ylabel("average elixir cost")
+plt.title("Average deck cost by trophy range")
+plt.show()
+
+r = stats.pearsonr(by_trophies["trophies"], by_trophies["elixir"])
+print("correlation r =", round(r.statistic, 3), " p =", r.pvalue)
+```
+
+### What trophy range shows
+
+> *To write after running:* does average cost go up or down as trophies rise?
+
+## 7. Over time
+
+A battle log only holds a player's last ~25 battles, so one run of `collect.py` covers a few days. Running it again on later days builds up a longer timeline.
+
+```{python}
+decks["day"] = decks["time"].dt.date
+daily = decks.groupby("day").agg(avg_elixir=("elixir", "mean"), decks=("elixir", "count"))
+daily = daily[daily["decks"] >= 100].reset_index()
+display(daily.round(3))
+
+fig, (top, bottom) = plt.subplots(2, 1, figsize=(8, 6), sharex=True)
+top.plot(daily["day"], daily["avg_elixir"], marker="o", color="steelblue")
+top.set_ylabel("average elixir cost")
+top.set_title("Average deck cost per day")
+bottom.bar(daily["day"], daily["decks"], color="steelblue")
+bottom.set_ylabel("decks collected")
+plt.xticks(rotation=30)
+plt.show()
+```
+
+### What the timeline shows
+
+> *To write after running:* is deck cost steady, or does it move (for example after a balance update)?
+
+## Conclusions
+
+**What I found**
+
+> *To write after running:* one bullet per question from the top: card levels, deck cost, and whether both hold up with trophies in the model.
+
+**Limits**
+
+* Correlation isn't causation. Players with higher card levels have usually played longer, so they may also just be better. The trophy difference in the model only partly fixes this.
+* Matchmaking pairs players with similar trophies, so big level gaps are rare and the extreme bins have fewer battles.
+* The snowball crawl isn't a random sample of players. It follows opponents, so it can drift toward players at similar levels.
+* Battle logs only go back ~25 battles per player, so the data covers days, not months. A balance update could change the results.
+
+**Next step I'd try**: compare whole deck archetypes (for example decks with a Golem vs decks with Hog Rider) instead of single cards.

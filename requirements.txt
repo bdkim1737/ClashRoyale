@@ -1,0 +1,6 @@
+requests
+pandas
+matplotlib
+seaborn
+scipy
+statsmodels
