@@ -51,43 +51,38 @@ import matplotlib.pyplot as plt
 import seaborn as sns
 import statsmodels.formula.api as smf
 from scipy import stats
+from IPython.display import Markdown
+
+
+def show(table):
+    # print a table as markdown so it looks right on GitHub (needs the tabulate package)
+    display(Markdown(table.to_markdown(index=False)))
+
 
 df = pd.read_csv("battles.csv")
 print(df.shape)
-df.head()
+show(df[["battle_time", "type", "game_mode", "p_trophies", "p_avg_elixir", "p_avg_level_gap",
+         "o_trophies", "o_avg_elixir", "o_avg_level_gap", "p_won"]].head())
 ```
 
     (20026, 21)
 
-<div>
-<style scoped>
-    .dataframe tbody tr th:only-of-type {
-        vertical-align: middle;
-    }
-&#10;    .dataframe tbody tr th {
-        vertical-align: top;
-    }
-&#10;    .dataframe thead th {
-        text-align: right;
-    }
-</style>
-
-|  | battle_id | battle_time | type | game_mode | arena | p_tag | p_trophies | p_crowns | p_deck | p_avg_elixir | ... | p_clan | p_country | o_tag | o_trophies | o_crowns | o_deck | o_avg_elixir | o_avg_level_gap | o_clan | p_won |
-|----|----|----|----|----|----|----|----|----|----|----|----|----|----|----|----|----|----|----|----|----|----|
-| 0 | 20261205T153310.986Z\_#8YLPQ2GQ9\_#U9JRJQVJP | 20261205T153310.986Z | trail | Challenge_AllCards_EventDeck_NoSet | Legendary Arena | \#8YLPQ2GQ9 | 1.0 | 1 | Arrows\|Dart Goblin\|Goblin Gang\|Miner\|Minion Ho... | 3.750 | ... | \#G2Y9YPCY | Latvia | \#U9JRJQVJP | 1.0 | 2 | Goblin Barrel\|Goblin Gang\|Ice Spirit\|Inferno T... | 3.250 | 5.000 | \#GQU0QQGR | 0 |
-| 1 | 20261130T211654.000Z\_#2022PRQ2RV\_#8YLPQ2GQ9 | 20261130T211654.000Z | trail | Challenge_AllCards_EventDeck_NoSet | Legendary Arena | \#8YLPQ2GQ9 | NaN | 1 | Arrows\|Dart Goblin\|Goblin Gang\|Miner\|Minion Ho... | 3.750 | ... | \#G2Y9YPCY | Latvia | \#2022PRQ2RV | NaN | 0 | Bowler\|Freeze\|Graveyard\|Ice Wizard\|Inferno Dra... | 4.000 | 5.000 | \#QVQQCUC9 | 1 |
-| 2 | 20261129T215113.000Z\_#8YLPQ2GQ9\_#VYYCYL8RP | 20261129T215113.000Z | PvP | Ladder | Lumberlove Cabin | \#8YLPQ2GQ9 | 10024.0 | 2 | Baby Dragon\|Bomber\|Electro Wizard\|Graveyard\|Ho... | 3.375 | ... | \#G2Y9YPCY | Latvia | \#VYYCYL8RP | 10038.0 | 1 | Baby Dragon\|Executioner\|Mini P.E.K.K.A\|Mirror\|... | 4.286 | 1.875 | \#GCPU2VGR | 1 |
-| 3 | 20261122T192019.000Z\_#20CJ80UQGR\_#8YLPQ2GQ9 | 20261122T192019.000Z | PvP | Ladder | Lumberlove Cabin | \#8YLPQ2GQ9 | 10053.0 | 1 | Baby Dragon\|Bomber\|Electro Wizard\|Graveyard\|Ho... | 3.375 | ... | \#G2Y9YPCY | Latvia | \#20CJ80UQGR | 10057.0 | 2 | Arrows\|Balloon\|Goblin Barrel\|Magic Archer\|Skel... | 4.000 | 1.875 | \#GRQ8VP92 | 0 |
-| 4 | 20261122T185953.000Z\_#2J9GLPCUR\_#8YLPQ2GQ9 | 20261122T185953.000Z | trail | Challenge_AllCards_EventDeck_NoSet | Legendary Arena | \#8YLPQ2GQ9 | NaN | 1 | Cannon\|Fireball\|Hog Rider\|Ice Golem\|Ice Spirit... | 2.625 | ... | \#G2Y9YPCY | Latvia | \#2J9GLPCUR | NaN | 3 | Bats\|Giant\|Goblins\|Hog Rider\|Miner\|Wall Breake... | 3.125 | 5.000 | \#QJRRVG8Y | 0 |
-
-<p>5 rows × 21 columns</p>
-</div>
+| battle_time | type | game_mode | p_trophies | p_avg_elixir | p_avg_level_gap | o_trophies | o_avg_elixir | o_avg_level_gap | p_won |
+|:---|:---|:---|---:|---:|---:|---:|---:|---:|---:|
+| 20261205T153310.986Z | trail | Challenge_AllCards_EventDeck_NoSet | 1 | 3.75 | 5 | 1 | 3.25 | 5 | 0 |
+| 20261130T211654.000Z | trail | Challenge_AllCards_EventDeck_NoSet | nan | 3.75 | 5 | nan | 4 | 5 | 1 |
+| 20261129T215113.000Z | PvP | Ladder | 10024 | 3.375 | 0.625 | 10038 | 4.286 | 1.875 | 1 |
+| 20261122T192019.000Z | PvP | Ladder | 10053 | 3.375 | 0.625 | 10057 | 4 | 1.875 | 0 |
+| 20261122T185953.000Z | trail | Challenge_AllCards_EventDeck_NoSet | nan | 2.625 | 5 | nan | 3.125 | 5 | 0 |
 
 ## 1. Cleaning and setup
 
-- I only keep normal ladder (`PvP`) and Path of Legends battles.
-  Challenges and events have fixed card levels or special rules, so they
-  would blur the results.
+- I only keep normal ladder battles (game mode `Ladder`) and Path of
+  Legends battles (`pathOfLegend`). Challenges, events, friendlies and
+  clan war battles have fixed card levels or special rules, so they
+  would blur the results. Ladder battles in the seasonal arenas at the
+  top of the trophy road have the type `trail` instead of `PvP`, which
+  is why I filter on the game mode.
 - Cards of different rarities use different level numbers, so
   `avg_level_gap` is how many levels the deck’s cards are **below their
   max** on average. Lower means stronger cards. The level advantage is
@@ -103,7 +98,8 @@ df.head()
   toward the players my crawler happened to visit.
 
 ``` python
-df = df[df["type"].isin(["PvP", "pathOfLegend"])]
+print(df["type"].value_counts().head(8))
+df = df[(df["game_mode"] == "Ladder") | (df["type"] == "pathOfLegend")]
 df = df.dropna(subset=["p_avg_elixir", "o_avg_elixir", "p_avg_level_gap", "o_avg_level_gap"])
 df["p_trophies"] = pd.to_numeric(df["p_trophies"], errors="coerce")
 df["o_trophies"] = pd.to_numeric(df["o_trophies"], errors="coerce")
@@ -120,6 +116,7 @@ def one_side(prefix, won):
         "level_gap": df[prefix + "_avg_level_gap"],
         "trophies": df[prefix + "_trophies"],
         "deck": df[prefix + "_deck"],
+        "tag": df[prefix + "_tag"],
         "time": df["time"],
         "won": won,
     })
@@ -142,11 +139,21 @@ print("deck rows:", len(decks), " win rate:", decks["won"].mean())
 print("battle rows:", len(battles), " player A win rate:", round(battles["won"].mean(), 3))
 ```
 
-    battles: 9193
-    different players: 9469
+    type
+    trail                     7750
+    PvP                       6912
+    pathOfLegend              2281
+    boatBattle                1046
+    riverRacePvP               855
+    friendly                   718
+    competitiveDuel            219
+    riverRaceDuelColosseum     104
+    Name: count, dtype: int64
+    battles: 14621
+    different players: 14856
     dates: 2026-10-01 to 2026-12-05
-    deck rows: 18386  win rate: 0.5
-    battle rows: 9193  player A win rate: 0.489
+    deck rows: 29242  win rate: 0.5
+    battle rows: 14621  player A win rate: 0.5
 
 I use one helper for every win rate chart. It groups rows into bins,
 works out the win rate and a 95% error bar for each bin, and drops bins
@@ -182,52 +189,47 @@ bins = [-99, -1.5, -1, -0.5, -0.125, 0.125, 0.5, 1, 1.5, 99]
 labels = ["< -1.5", "-1.5 to -1", "-1 to -0.5", "-0.5 to 0", "even", "0 to 0.5", "0.5 to 1", "1 to 1.5", "> 1.5"]
 
 levels = win_rate_by(battles, "level_adv", bins, labels)
-display(levels.round(3))
+show(levels.round(3))
 plot_win_rate(levels, "level_adv", "Win rate by card level advantage", "my average card level minus opponent's")
 
 r = stats.pointbiserialr(battles["won"], battles["level_adv"])
 print("correlation r =", round(r.statistic, 3), " p =", r.pvalue)
 ```
 
-<div>
-<style scoped>
-    .dataframe tbody tr th:only-of-type {
-        vertical-align: middle;
-    }
-&#10;    .dataframe tbody tr th {
-        vertical-align: top;
-    }
-&#10;    .dataframe thead th {
-        text-align: right;
-    }
-</style>
-
-|     | level_adv  | win_rate | n    | error |
-|-----|------------|----------|------|-------|
-| 0   | \< -1.5    | 0.235    | 221  | 0.056 |
-| 1   | -1.5 to -1 | 0.351    | 519  | 0.041 |
-| 2   | -1 to -0.5 | 0.415    | 1225 | 0.028 |
-| 3   | -0.5 to 0  | 0.468    | 1796 | 0.023 |
-| 4   | even       | 0.494    | 2340 | 0.020 |
-| 5   | 0 to 0.5   | 0.542    | 1544 | 0.025 |
-| 6   | 0.5 to 1   | 0.562    | 1038 | 0.030 |
-| 7   | 1 to 1.5   | 0.634    | 361  | 0.050 |
-| 8   | \> 1.5     | 0.745    | 149  | 0.070 |
-
-</div>
+| level_adv  | win_rate |    n | error |
+|:-----------|---------:|-----:|------:|
+| \< -1.5    |     0.27 |  215 | 0.059 |
+| -1.5 to -1 |    0.382 |  539 | 0.041 |
+| -1 to -0.5 |    0.401 | 1849 | 0.022 |
+| -0.5 to 0  |    0.435 | 3351 | 0.017 |
+| even       |    0.508 | 4206 | 0.015 |
+| 0 to 0.5   |    0.595 | 2640 | 0.019 |
+| 0.5 to 1   |    0.588 | 1281 | 0.027 |
+| 1 to 1.5   |    0.685 |  378 | 0.047 |
+| \> 1.5     |    0.778 |  162 | 0.064 |
 
 ![](readme_files/figure-commonmark/cell-5-output-2.png)
 
-    correlation r = 0.161  p = 2.504743845772594e-54
+    correlation r = 0.166  p = 7.687898901087616e-91
 
 `pointbiserialr` is just the normal Pearson correlation for when one of
 the variables is 0 or 1 (lost or won).
 
 ### What card levels show
 
-> *To write after running:* how steep is the line? What is the win rate
-> when your cards are about 1 level higher (and 1 level lower)? Quote r.
-> Check the `n` column: how common are big level gaps?
+The line goes up the whole way, so card levels clearly matter. With even
+cards the win rate is 50.8%, which is what it should be. Being up to
+half a level ahead already jumps it to 59.5%, and being 1 to 1.5 levels
+ahead gives 68.5%. Going the other way, being 1 to 1.5 levels behind
+drops it to 38.2%, and more than 1.5 levels behind is only 27%. The
+correlation is r = 0.166, which is small on paper, but for a single 0/1
+outcome in a game with this much skill involved it is a real effect.
+
+Big gaps are rare though. Only about 10% of battles have a gap of a full
+level or more, and 38% are basically even (within 1/8 of a level). The
+two ends of the chart are based on about 160 to 220 battles each, which
+is why their error bars are wider. Matchmaking pairs players by
+trophies, not card levels, so most of the gaps it does create are small.
 
 ## 3. Deck cost
 
@@ -238,41 +240,26 @@ bins = [0, 2.6, 3.0, 3.4, 3.8, 4.2, 4.6, 10]
 labels = ["< 2.6", "2.6-3.0", "3.0-3.4", "3.4-3.8", "3.8-4.2", "4.2-4.6", "4.6+"]
 
 cost = win_rate_by(decks, "elixir", bins, labels)
-display(cost.round(3))
+show(cost.round(3))
 plot_win_rate(cost, "elixir", "Win rate by deck average elixir cost", "average elixir cost of the deck")
 
 r = stats.pointbiserialr(decks["won"], decks["elixir"])
 print("correlation r =", round(r.statistic, 3), " p =", r.pvalue)
 ```
 
-<div>
-<style scoped>
-    .dataframe tbody tr th:only-of-type {
-        vertical-align: middle;
-    }
-&#10;    .dataframe tbody tr th {
-        vertical-align: top;
-    }
-&#10;    .dataframe thead th {
-        text-align: right;
-    }
-</style>
-
-|     | elixir  | win_rate | n    | error |
-|-----|---------|----------|------|-------|
-| 0   | \< 2.6  | 0.482    | 110  | 0.093 |
-| 1   | 2.6-3.0 | 0.485    | 2273 | 0.021 |
-| 2   | 3.0-3.4 | 0.504    | 2344 | 0.020 |
-| 3   | 3.4-3.8 | 0.522    | 5117 | 0.014 |
-| 4   | 3.8-4.2 | 0.508    | 4829 | 0.014 |
-| 5   | 4.2-4.6 | 0.480    | 2205 | 0.021 |
-| 6   | 4.6+    | 0.450    | 1508 | 0.025 |
-
-</div>
+| elixir  | win_rate |    n | error |
+|:--------|---------:|-----:|------:|
+| \< 2.6  |    0.492 |  191 | 0.071 |
+| 2.6-3.0 |    0.496 | 3126 | 0.018 |
+| 3.0-3.4 |    0.511 | 3583 | 0.016 |
+| 3.4-3.8 |    0.526 | 7542 | 0.011 |
+| 3.8-4.2 |    0.501 | 8021 | 0.011 |
+| 4.2-4.6 |     0.48 | 4102 | 0.015 |
+| 4.6+    |    0.446 | 2677 | 0.019 |
 
 ![](readme_files/figure-commonmark/cell-6-output-2.png)
 
-    correlation r = -0.018  p = 0.013660102601028765
+    correlation r = -0.033  p = 1.7312598547791254e-08
 
 And the same idea for the two players in a battle: does the deck that
 costs more than the opponent’s win more?
@@ -290,9 +277,20 @@ plot_win_rate(cost_diff, "elixir_diff", "Win rate when my deck costs more or les
 
 ### What deck cost shows
 
-> *To write after running:* do cheap or expensive decks win more, and by
-> how much compared with card levels? Are the extreme bins (very cheap /
-> very expensive) based on enough battles to trust?
+Deck cost matters much less. The win rate goes up a little from cheap
+decks to a peak of 52.6% for decks that cost 3.4 to 3.8 elixir (the most
+common range, 7,542 decks), and then drops to 44.6% for decks that cost
+4.6 or more. The comparison between the two players shows the same
+thing: the deck that is more than 1.5 elixir cheaper than the opponent’s
+wins 54.2%, and the one that is more than 1.5 elixir more expensive wins
+43.8%.
+
+The correlations are r = -0.033 for deck cost and r = -0.047 for the
+cost difference, so the link is about four times weaker than for card
+levels. The very cheap bin (under 2.6) only has 191 decks and an error
+bar of about ±7 points, so I wouldn’t read anything into it. The
+expensive end is based on thousands of decks, so heavy decks really do
+lose more.
 
 ## 4. Putting it together
 
@@ -304,111 +302,151 @@ difference. The odds ratio says how the odds of winning change for each
 +1: above 1 helps, below 1 hurts.
 
 ``` python
-model = smf.logit("won ~ elixir_diff + level_adv + trophy_diff", data=battles.dropna()).fit(disp=0)
+# Path of Legends battles don't have trophies, so the model only uses ladder battles
+ladder = battles.dropna()
+print("battles in the model:", len(ladder))
+model = smf.logit("won ~ elixir_diff + level_adv + trophy_diff", data=ladder).fit(disp=0)
 
 results = pd.DataFrame({
     "coefficient": model.params,
     "odds_ratio": np.exp(model.params),
     "p_value": model.pvalues,
 })
-display(results.round(4))
+show(results.reset_index().rename(columns={"index": "variable"}).round(4))
 print("pseudo R-squared:", round(model.prsquared, 4))
 
-# odds ratio for 100 trophies is easier to read than for 1 trophy
-print("odds ratio per 100 trophies:", round(np.exp(100 * model.params["trophy_diff"]), 3))
+# per 10 trophies is easier to read than per 1 trophy (matchmaking keeps most gaps small)
+print("odds ratio per 10 trophies:", round(np.exp(10 * model.params["trophy_diff"]), 3))
+print("median trophy gap:", ladder["trophy_diff"].abs().median())
 ```
 
-<div>
-<style scoped>
-    .dataframe tbody tr th:only-of-type {
-        vertical-align: middle;
-    }
-&#10;    .dataframe tbody tr th {
-        vertical-align: top;
-    }
-&#10;    .dataframe thead th {
-        text-align: right;
-    }
-</style>
+    battles in the model: 12514
 
-|             | coefficient | odds_ratio | p_value |
-|-------------|-------------|------------|---------|
-| Intercept   | -0.0471     | 0.9540     | 0.0510  |
-| elixir_diff | -0.0596     | 0.9421     | 0.0385  |
-| level_adv   | 0.4774      | 1.6119     | 0.0000  |
-| trophy_diff | -0.0007     | 0.9993     | 0.5956  |
+| variable    | coefficient | odds_ratio | p_value |
+|:------------|------------:|-----------:|--------:|
+| Intercept   |       0.017 |     1.0172 |  0.3493 |
+| elixir_diff |      -0.126 |     0.8816 |       0 |
+| level_adv   |      0.5995 |     1.8212 |       0 |
+| trophy_diff |     -0.0036 |     0.9964 |   0.004 |
 
-</div>
-
-    pseudo R-squared: 0.0223
-    odds ratio per 100 trophies: 0.934
+    pseudo R-squared: 0.0245
+    odds ratio per 10 trophies: 0.965
+    median trophy gap: 2.0
 
 ### What the model shows
 
-> *To write after running:* which of the three has the biggest effect?
-> Does level advantage still matter with trophies in the model? The
-> pseudo R-squared will be small because most of a battle comes down to
-> how people play, which isn’t in the data.
+The model uses the 12,514 ladder battles (Path of Legends battles have
+no trophies). Card levels are by far the biggest effect: each extra
+level of advantage multiplies the odds of winning by about 1.8. Each
+extra elixir of deck cost multiplies them by 0.88, so about 12% lower
+odds. Both have p-values of basically 0, and the numbers barely change
+from the separate charts. I also ran it without trophies on all 14,621
+battles and got 1.84 and 0.88, so trophies aren’t what’s behind the
+level effect. The level advantage and the trophy difference are almost
+uncorrelated (r = 0.005) in single battles.
+
+The trophy difference is tiny in practice because matchmaking keeps the
+median gap at 2 trophies. Its effect is small and goes the “wrong” way:
+10 more trophies than the opponent gives 3.5% lower odds (p = 0.004). I
+don’t have a good explanation for that from this data, so I’d treat it
+as a question and not a result.
+
+The pseudo R-squared is only 0.025, which means levels, cost and
+trophies explain a small part of who wins. Most of a battle comes down
+to how people play, and that isn’t in the data.
 
 ## 5. Best and worst cards
 
-Win rate for every card that shows up in at least 300 decks. The chart
+A player keeps the same deck for many battles, and the players my
+crawler visited show up in up to 25 of their own battles. So a plain win
+rate per card can be driven by a handful of players. Goblin Hut is a
+good example: 300 of its 658 decks come from just 3 players, and its
+plain win rate is 32%. To avoid that, I first work out each player’s win
+rate with the card and then average those, so every player counts once.
+I only keep cards played by at least 150 different players. The chart
 shows the 10 best and 10 worst.
 
 ``` python
 cards = decks.assign(card=decks["deck"].str.split("|")).explode("card")
-card_stats = cards.groupby("card")["won"].agg(["mean", "count"]).rename(columns={"mean": "win_rate", "count": "decks"})
-card_stats = card_stats[card_stats["decks"] >= 300].sort_values("win_rate", ascending=False)
+# each player's win rate with each card, then the average over players
+per_player = cards.groupby(["card", "tag"])["won"].mean()
+card_stats = per_player.groupby("card").agg(["mean", "count"]).rename(columns={"mean": "win_rate", "count": "players"})
+card_stats = card_stats[card_stats["players"] >= 150].sort_values("win_rate", ascending=False)
+
+# the plain win rate (every deck counts once) for comparison
+card_stats["plain_win_rate"] = cards.groupby("card")["won"].mean()
 
 both = pd.concat([card_stats.head(10), card_stats.tail(10)]).reset_index()
 
 plt.figure(figsize=(8, 7))
 sns.barplot(data=both, x="win_rate", y="card", color="steelblue")
 plt.axvline(0.5, linestyle="--", color="grey")
-plt.xlim(0.4, 0.6)
-plt.title("Cards with the best and worst win rates (300+ decks)")
-plt.xlabel("win rate")
+plt.xlim(0.3, 0.7)
+plt.title("Cards with the best and worst win rates (each player counts once, 150+ players)")
+plt.xlabel("average win rate of the players using it")
 plt.show()
 
-display(card_stats.head(10).round(3))
+print("Best 10 cards")
+show(card_stats.head(10).reset_index().round(3))
+print("Worst 10 cards")
+show(card_stats.tail(10).iloc[::-1].reset_index().round(3))
+print(len(card_stats), "cards are played by 150+ players")
 ```
 
 ![](readme_files/figure-commonmark/cell-9-output-1.png)
 
-<div>
-<style scoped>
-    .dataframe tbody tr th:only-of-type {
-        vertical-align: middle;
-    }
-&#10;    .dataframe tbody tr th {
-        vertical-align: top;
-    }
-&#10;    .dataframe thead th {
-        text-align: right;
-    }
-</style>
+    Best 10 cards
 
-|                 | win_rate | decks |
-|-----------------|----------|-------|
-| card            |          |       |
-| Goblin Gang     | 0.542    | 2757  |
-| Tesla           | 0.538    | 2708  |
-| The Log         | 0.538    | 5721  |
-| Mega Knight     | 0.534    | 4495  |
-| Skeleton Barrel | 0.533    | 1557  |
-| Furnace         | 0.532    | 775   |
-| Firecracker     | 0.528    | 3802  |
-| Knight          | 0.527    | 3929  |
-| Hog Rider       | 0.527    | 4022  |
-| Goblin Barrel   | 0.525    | 4075  |
+| card           | win_rate | players | plain_win_rate |
+|:---------------|---------:|--------:|---------------:|
+| Mini P.E.K.K.A |    0.548 |    3001 |          0.543 |
+| Valkyrie       |    0.546 |    4326 |          0.534 |
+| Mega Knight    |    0.542 |    3553 |          0.546 |
+| Firecracker    |    0.542 |    3485 |          0.543 |
+| Goblin Gang    |    0.537 |    1889 |          0.548 |
+| Hog Rider      |    0.537 |    3162 |          0.535 |
+| The Log        |    0.537 |    3936 |          0.554 |
+| Arrows         |    0.536 |    3896 |          0.534 |
+| Electro Wizard |    0.535 |    1815 |          0.543 |
+| Bats           |    0.534 |    1898 |          0.527 |
 
-</div>
+    Worst 10 cards
+
+| card              | win_rate | players | plain_win_rate |
+|:------------------|---------:|--------:|---------------:|
+| Archer Queen      |    0.367 |     358 |           0.35 |
+| Elixir Collector  |    0.368 |     269 |          0.368 |
+| Fisherman         |    0.375 |     187 |          0.319 |
+| Goblin Demolisher |    0.388 |     156 |          0.441 |
+| Goblin Giant      |    0.389 |     264 |          0.414 |
+| Lava Hound        |    0.395 |     211 |          0.358 |
+| Void              |    0.397 |     186 |          0.377 |
+| Three Musketeers  |    0.397 |     251 |           0.37 |
+| Goblin Curse      |    0.408 |     305 |          0.382 |
+| Goblinstein       |    0.408 |     158 |           0.39 |
+
+    117 cards are played by 150+ players
 
 ### What the cards show
 
-> *To write after running:* which cards top the list? With 100+ cards
-> some will look good or bad by chance, so focus on cards with lots of
-> decks and a gap of a few points from 50%.
+The best cards are mostly cheap, flexible cards: Mini P.E.K.K.A (54.8%),
+Valkyrie (54.6%), Firecracker, The Log, Arrows and Bats, plus Mega
+Knight (54.2%). They are also some of the most played cards, with 1,800
+to 4,300 players each, so these numbers are pretty solid.
+
+The worst cards are mostly expensive or slow cards: Elixir Collector
+(36.8%), Three Musketeers, Lava Hound, Goblin Giant and the Archer Queen
+champion (36.7%). That fits with expensive decks losing more in the last
+section. It isn’t just card levels either: Lava Hound and Elixir
+Collector decks are actually a bit better leveled than average. Archer
+Queen decks are the exception, at about a third of a level below
+average.
+
+Counting each player once makes a difference. Goblin Hut had the worst
+plain win rate (32%), but that came from three players, and it isn’t in
+the bottom 10 anymore. Fisherman moves the other way (32% plain, 37.5%
+per player). These cards have fewer players (150 to 360), so the bottom
+of the list is less certain than the top.
 
 ## 6. Do better players use cheaper decks?
 
@@ -416,11 +454,11 @@ Average deck cost in each 1,000-trophy range.
 
 ``` python
 by_trophies = decks.dropna(subset=["trophies"]).copy()
-by_trophies["trophy_range"] = (by_trophies["trophies"] // 1000) * 1000
+by_trophies["trophy_range"] = (by_trophies["trophies"] // 1000 * 1000).astype(int)
 
 summary = by_trophies.groupby("trophy_range").agg(avg_elixir=("elixir", "mean"), decks=("elixir", "count"))
 summary = summary[summary["decks"] >= 100].reset_index()
-display(summary.round(3))
+show(summary.round(3))
 
 plt.plot(summary["trophy_range"], summary["avg_elixir"], marker="o", color="steelblue")
 plt.xlabel("starting trophies (range start)")
@@ -432,134 +470,105 @@ r = stats.pearsonr(by_trophies["trophies"], by_trophies["elixir"])
 print("correlation r =", round(r.statistic, 3), " p =", r.pvalue)
 ```
 
-<div>
-<style scoped>
-    .dataframe tbody tr th:only-of-type {
-        vertical-align: middle;
-    }
-&#10;    .dataframe tbody tr th {
-        vertical-align: top;
-    }
-&#10;    .dataframe thead th {
-        text-align: right;
-    }
-</style>
-
-|     | trophy_range | avg_elixir | decks |
-|-----|--------------|------------|-------|
-| 0   | 1000.0       | 3.838      | 332   |
-| 1   | 2000.0       | 3.702      | 141   |
-| 2   | 5000.0       | 3.953      | 126   |
-| 3   | 6000.0       | 3.660      | 145   |
-| 4   | 7000.0       | 3.754      | 3115  |
-| 5   | 8000.0       | 3.810      | 1879  |
-| 6   | 9000.0       | 3.813      | 1634  |
-| 7   | 10000.0      | 3.840      | 2149  |
-| 8   | 11000.0      | 3.667      | 957   |
-| 9   | 12000.0      | 3.729      | 2293  |
-| 10  | 13000.0      | 3.871      | 1299  |
-
-</div>
+| trophy_range | avg_elixir | decks |
+|-------------:|-----------:|------:|
+|         1000 |      3.838 |   332 |
+|         2000 |      3.702 |   141 |
+|         5000 |      3.953 |   126 |
+|         6000 |       3.66 |   145 |
+|         7000 |      3.754 |  3115 |
+|         8000 |       3.81 |  1879 |
+|         9000 |      3.813 |  1634 |
+|        10000 |       3.84 |  2149 |
+|        11000 |      3.667 |   957 |
+|        12000 |      3.729 |  2293 |
+|        13000 |      3.871 |  1299 |
+|        14000 |      3.906 | 10797 |
 
 ![](readme_files/figure-commonmark/cell-10-output-2.png)
 
-    correlation r = -0.002  p = 0.7908951384342775
+    correlation r = 0.072  p = 5.967355564223689e-30
 
 ### What trophy range shows
 
-> *To write after running:* does average cost go up or down as trophies
-> rise?
+No. There isn’t a clear trend: the average stays between about 3.66 and
+3.95 in every range, and the correlation is only r = 0.072. The highest
+range, 14,000+ trophies (the seasonal arenas at the top of the trophy
+road), actually has some of the most expensive decks at 3.91. My data is
+also lopsided: 10,797 of the decks are from 14,000+ and only a few
+hundred are from 2,000 to 7,000 trophies, because the crawler mostly
+found active players near the top.
 
 ## 7. Over time
 
-A battle log only holds a player’s last ~25 battles, so one run of
-`collect.py` covers a few days. Running it again on later days builds up
-a longer timeline.
+A battle log only holds a player’s last ~25 battles. Players who play a
+lot only reach back a few days, but players who rarely play reach back
+weeks, so most battles are from the last week before I collected and the
+older days only have a few. To smooth that out I group by week and drop
+weeks with fewer than 100 decks.
 
 ``` python
-decks["day"] = decks["time"].dt.date
-daily = decks.groupby("day").agg(avg_elixir=("elixir", "mean"), decks=("elixir", "count"))
-daily = daily[daily["decks"] >= 100].reset_index()
-display(daily.round(3))
+decks["week"] = decks["time"].dt.to_period("W").dt.start_time.dt.date
+weekly = decks.groupby("week").agg(avg_elixir=("elixir", "mean"), decks=("elixir", "count"))
+weekly = weekly[weekly["decks"] >= 100].reset_index()
+weekly["error"] = 1.96 * decks.groupby("week")["elixir"].std().loc[weekly["week"]].values / np.sqrt(weekly["decks"])
+show(weekly.round(3))
 
-fig, (top, bottom) = plt.subplots(2, 1, figsize=(8, 6), sharex=True)
-top.plot(daily["day"], daily["avg_elixir"], marker="o", color="steelblue")
-top.set_ylabel("average elixir cost")
-top.set_title("Average deck cost per day")
-bottom.bar(daily["day"], daily["decks"], color="steelblue")
-bottom.set_ylabel("decks collected")
+plt.figure(figsize=(8, 4))
+plt.errorbar(weekly["week"].astype(str), weekly["avg_elixir"], yerr=weekly["error"],
+             fmt="o-", color="steelblue", capsize=4)
+plt.ylabel("average elixir cost")
+plt.xlabel("week starting")
+plt.title("Average deck cost per week (95% error bars)")
 plt.xticks(rotation=30)
 plt.show()
 ```
 
-<div>
-<style scoped>
-    .dataframe tbody tr th:only-of-type {
-        vertical-align: middle;
-    }
-&#10;    .dataframe tbody tr th {
-        vertical-align: top;
-    }
-&#10;    .dataframe thead th {
-        text-align: right;
-    }
-</style>
-
-|     | day        | avg_elixir | decks |
-|-----|------------|------------|-------|
-| 0   | 2026-10-11 | 3.786      | 110   |
-| 1   | 2026-10-23 | 3.770      | 104   |
-| 2   | 2026-10-24 | 3.606      | 110   |
-| 3   | 2026-10-26 | 3.761      | 106   |
-| 4   | 2026-10-27 | 3.704      | 226   |
-| 5   | 2026-10-29 | 3.935      | 102   |
-| 6   | 2026-11-02 | 3.895      | 172   |
-| 7   | 2026-11-03 | 3.845      | 130   |
-| 8   | 2026-11-04 | 3.678      | 126   |
-| 9   | 2026-11-05 | 3.678      | 192   |
-| 10  | 2026-11-06 | 3.822      | 116   |
-| 11  | 2026-11-07 | 3.813      | 100   |
-| 12  | 2026-11-08 | 3.767      | 138   |
-| 13  | 2026-11-09 | 3.612      | 146   |
-| 14  | 2026-11-11 | 3.653      | 110   |
-| 15  | 2026-11-12 | 3.789      | 100   |
-| 16  | 2026-11-15 | 3.781      | 112   |
-| 17  | 2026-11-17 | 3.795      | 180   |
-| 18  | 2026-11-18 | 3.887      | 208   |
-| 19  | 2026-11-19 | 3.856      | 180   |
-| 20  | 2026-11-20 | 3.803      | 222   |
-| 21  | 2026-11-21 | 3.780      | 164   |
-| 22  | 2026-11-22 | 3.910      | 240   |
-| 23  | 2026-11-23 | 3.588      | 296   |
-| 24  | 2026-11-24 | 3.833      | 284   |
-| 25  | 2026-11-25 | 3.825      | 232   |
-| 26  | 2026-11-26 | 3.725      | 342   |
-| 27  | 2026-11-27 | 3.677      | 404   |
-| 28  | 2026-11-28 | 3.842      | 536   |
-| 29  | 2026-11-29 | 3.825      | 558   |
-| 30  | 2026-11-30 | 3.784      | 790   |
-| 31  | 2026-12-01 | 3.792      | 790   |
-| 32  | 2026-12-02 | 3.755      | 1136  |
-| 33  | 2026-12-03 | 3.764      | 2050  |
-| 34  | 2026-12-04 | 3.750      | 2856  |
-| 35  | 2026-12-05 | 3.750      | 3062  |
-
-</div>
+| week       | avg_elixir | decks | error |
+|:-----------|-----------:|------:|------:|
+| 2026-09-28 |      3.688 |   176 | 0.072 |
+| 2026-10-05 |      3.673 |   414 | 0.052 |
+| 2026-10-12 |      3.671 |   378 | 0.047 |
+| 2026-10-19 |      3.765 |   514 | 0.056 |
+| 2026-10-26 |      3.764 |   690 | 0.046 |
+| 2026-11-02 |      3.777 |  1028 | 0.036 |
+| 2026-11-09 |      3.717 |   772 | 0.039 |
+| 2026-11-16 |      3.836 |  1400 | 0.031 |
+| 2026-11-23 |      3.761 |  3312 |  0.02 |
+| 2026-11-30 |      3.837 | 20558 | 0.008 |
 
 ![](readme_files/figure-commonmark/cell-11-output-2.png)
 
 ### What the timeline shows
 
-> *To write after running:* is deck cost steady, or does it move (for
-> example after a balance update)?
+The average deck cost goes up from about 3.67 in early October to 3.84
+in the last week of November. The error bars for the October weeks and
+the last week don’t overlap, so the change is probably not chance.
+
+I’m careful with this one though. The older weeks only come from players
+who rarely play, because active players’ battle logs don’t go back that
+far. So the change could be a change in who is in the data, not a change
+in what decks people use. Running `collect.py` every week would give a
+fairer timeline.
 
 ## Conclusions
 
 **What I found**
 
-> *To write after running:* one bullet per question from the top: card
-> levels, deck cost, and whether both hold up with trophies in the
-> model.
+- **Card levels matter the most.** Being 1 to 1.5 levels ahead wins
+  68.5% of the time and being 1 to 1.5 levels behind wins only 38.2%.
+  Each level of advantage makes the odds of winning about 1.8 times
+  higher, and that holds up with deck cost and trophies in the model.
+- **Cheaper decks win a little more, and very expensive decks lose
+  more.** Decks at 3.4 to 3.8 elixir do best (52.6%) and decks at 4.6+
+  do worst (44.6%), but the effect is about four times weaker than card
+  levels.
+- **Trophies don’t explain either one.** Matchmaking keeps the trophy
+  gap at a couple of trophies, and the level and cost effects are the
+  same with and without trophies in the model.
+- The best cards are cheap, flexible ones (Mini P.E.K.K.A, Valkyrie,
+  Firecracker) and the worst are expensive ones (Elixir Collector, Three
+  Musketeers, Lava Hound).
 
 **Limits**
 
@@ -570,8 +579,15 @@ plt.show()
   rare and the extreme bins have fewer battles.
 - The snowball crawl isn’t a random sample of players. It follows
   opponents, so it can drift toward players at similar levels.
-- Battle logs only go back ~25 battles per player, so the data covers
-  days, not months. A balance update could change the results.
+- Battle logs only go back ~25 battles per player, so most of the data
+  is from the last week or two. A balance update could change the
+  results.
+- Battles aren’t fully independent. The players my crawler visited show
+  up in up to 25 battles each with the same deck, so the p-values are
+  probably smaller than they should be. That’s why I count each player
+  once for the card section.
+- Most battles are from players at 7,000+ trophies, so the results may
+  not apply to newer players.
 
 **Next step I’d try**: compare whole deck archetypes (for example decks
 with a Golem vs decks with Hog Rider) instead of single cards.
